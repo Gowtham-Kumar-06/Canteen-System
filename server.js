@@ -13,6 +13,14 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Serve static files from public folder
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Handle root route to serve index.html
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
 // ===== SIMPLE TEST ROUTE - ADD THIS AT THE TOP =====
 app.get('/api/test', (req, res) => {
     res.json({ 
