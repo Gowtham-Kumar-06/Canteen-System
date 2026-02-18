@@ -1,0 +1,912 @@
+document.addEventListener("DOMContentLoaded", function () {
+    // Test QR code generation on page load
+console.log("Testing QR code generation...");
+const testImg = new Image();
+testImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=test';
+testImg.onload = () => console.log('✅ QR Server is working!');
+testImg.onerror = () => console.log('❌ QR Server failed, will use fallback');
+    const API_URL = "http://localhost:5002/api";
+
+    let token = localStorage.getItem("token");
+    let currentUser = null;
+    let menuItems = [];
+    let cart = [];
+
+    // ================= PAGE REFERENCES =================
+    const pages = {
+        login: document.getElementById("loginPage"),
+        register: document.getElementById("registerPage"),
+        app: document.getElementById("appContainer")
+    };
+
+    const dashboards = {
+        student: document.getElementById("studentDashboard"),
+        worker: document.getElementById("workerDashboard"),
+        admin: document.getElementById("adminDashboard")
+    };
+
+    const checkoutModal = document.getElementById("checkoutModal");
+    const closeModalBtn = document.querySelector("#checkoutModal .close-modal");
+    const confirmOrderBtn = document.getElementById("confirmOrderBtn");
+
+    // ================= PAGE SWITCH =================
+    function showLogin() {
+        pages.login.classList.add("active");
+        pages.register.classList.remove("active");
+        pages.app.classList.remove("active");
+    }
+
+    function showRegister() {
+        pages.register.classList.add("active");
+        pages.login.classList.remove("active");
+        pages.app.classList.remove("active");
+    }
+
+    function showApp() {
+    pages.app.classList.add("active");
+    pages.login.classList.remove("active");
+    pages.register.classList.remove("active");
+
+    document.querySelectorAll(".dashboard").forEach(d => d.style.display = "none");
+
+    console.log("Current user type:", currentUser.userType);
+
+    if (currentUser.userType === "worker") {
+        console.log("Showing worker dashboard");
+        dashboards.worker.style.display = "flex";
+        setupWorkerNavigation();
+    } else if (currentUser.userType === "admin") {
+        dashboards.admin.style.display = "flex";
+        // Setup admin navigation
+    } else {
+        console.log("Showing student dashboard");
+        dashboards.student.style.display = "flex";
+        setupStudentNavigation();
+        loadStudentDashboard();
+    }
+
+    const userNameElement = document.getElementById("userName");
+    if (userNameElement && currentUser) {
+        userNameElement.textContent = currentUser.fullName;
+    }
+}
+
+    // ================= AUTH CHECK =================
+    if (token) {
+        try {
+            const payload = JSON.parse(atob(token.split(".")[1]));
+            currentUser = {
+                id: payload.id,
+                fullName: payload.name,
+                userType: payload.user_type,
+                admission: payload.admission_number
+            };
+            showApp();
+        } catch {
+            localStorage.removeItem("token");
+            showLogin();
+        }
+    } else {
+        showLogin();
+    }
+
+    // ================= LOGIN =================
+    document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const admission = document.getElementById("loginAdmissionNumber").value;
+        const password = document.getElementById("loginPassword").value;
+
+        try {
+            const response = await fetch(`${API_URL}/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ admission_number: admission, password })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                token = data.token;
+                localStorage.setItem("token", token);
+
+                const payload = JSON.parse(atob(token.split(".")[1]));
+                currentUser = {
+                    id: payload.id,
+                    fullName: payload.name,
+                    userType: payload.user_type,
+                    admission: payload.admission_number
+                };
+
+                showApp();
+            } else {
+                alert(data.error || "Login failed");
+            }
+        } catch (error) {
+            alert("Server error. Please try again.");
+        }
+    });
+
+    // ================= REGISTER =================
+    document.getElementById("registerForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const password = document.getElementById("regPassword").value;
+        const confirm = document.getElementById("regConfirmPassword").value;
+
+        if (password !== confirm) {
+            alert("Passwords do not match");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/register`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    admission_number: document.getElementById("regAdmissionNumber").value,
+                    full_name: document.getElementById("regFullName").value,
+                    email: document.getElementById("regEmail").value,
+                    phone: document.getElementById("regPhone").value,
+                    user_type: document.getElementById("regUserType").value,
+                    password
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                alert("Registration successful! Please login.");
+                showLogin();
+            } else {
+                alert(data.error || "Registration failed");
+            }
+        } catch (error) {
+            alert("Server error. Please try again.");
+        }
+    });
+
+    // ================= SHOW LOGIN/REGISTER LINKS =================
+    document.getElementById("showRegister")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        showRegister();
+    });
+
+    document.getElementById("showLogin")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        showLogin();
+    });
+
+    // ================= LOGOUT =================
+    document.getElementById("logoutBtn")?.addEventListener("click", () => {
+        localStorage.removeItem("token");
+        location.reload();
+    });
+
+    // ================= STUDENT DASHBOARD SETUP =================
+    function setupStudentNavigation() {
+        const links = document.querySelectorAll("#studentDashboard .nav-link");
+
+        links.forEach(link => {
+            link.addEventListener("click", (e) => {
+                e.preventDefault();
+
+                const pageId = link.getAttribute("data-page");
+
+                links.forEach(l => l.classList.remove("active"));
+                link.classList.add("active");
+
+                document.querySelectorAll("#studentDashboard .page-content")
+                    .forEach(p => p.classList.remove("active"));
+
+                const page = document.getElementById(pageId);
+                if (page) page.classList.add("active");
+
+                if (pageId === "studentMenu") loadMenu();
+                if (pageId === "studentOrders") loadStudentOrders();
+                if (pageId === "studentProfile") loadProfile();
+            });
+        });
+
+        // Default page = Menu
+        const defaultLink = document.querySelector("#studentDashboard .nav-link");
+        if (defaultLink) defaultLink.click();
+    }
+
+    function loadStudentDashboard() {
+        loadMenu();
+        updateCart();
+    }
+
+    // ================= LOAD MENU =================
+    async function loadMenu() {
+        try {
+            const response = await fetch(`${API_URL}/menu`);
+            const items = await response.json();
+            menuItems = items;
+
+            const menuContainer = document.getElementById("menuContainer");
+            if (!menuContainer) return;
+
+            menuContainer.innerHTML = "";
+
+            items.forEach(item => {
+                const cartItem = cart.find(c => c.id === item.id);
+                const quantity = cartItem ? cartItem.quantity : 0;
+
+                menuContainer.innerHTML += `
+                    <div class="menu-item">
+                        <div class="menu-item-img">
+                            <i class="fas fa-utensils"></i>
+                        </div>
+                        <div class="menu-item-content">
+                            <h3>${item.name}</h3>
+                            <p>${item.description || 'Delicious food item'}</p>
+                            <div class="menu-item-price">
+                                <span class="price">₹${item.price}</span>
+                                <div class="quantity-controls">
+                                    <button class="quantity-btn minus-btn" data-id="${item.id}" ${quantity === 0 ? 'disabled' : ''}>-</button>
+                                    <span class="quantity" id="qty-${item.id}">${quantity}</span>
+                                    <button class="quantity-btn plus-btn" data-id="${item.id}">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Add event listeners to plus/minus buttons
+            document.querySelectorAll('.plus-btn').forEach(btn => {
+                btn.addEventListener('click', () => addToCart(parseInt(btn.dataset.id)));
+            });
+
+            document.querySelectorAll('.minus-btn').forEach(btn => {
+                btn.addEventListener('click', () => removeFromCart(parseInt(btn.dataset.id)));
+            });
+
+        } catch (error) {
+            console.error("Error loading menu:", error);
+        }
+    }
+
+    // ================= CART FUNCTIONS =================
+    function addToCart(itemId) {
+        const item = menuItems.find(i => i.id === itemId);
+        if (!item) return;
+
+        const existingItem = cart.find(i => i.id === itemId);
+        if (existingItem) {
+            existingItem.quantity++;
+        } else {
+            cart.push({
+                id: item.id,
+                name: item.name,
+                price: item.price,
+                quantity: 1
+            });
+        }
+
+        updateCart();
+        updateMenuQuantity(itemId);
+    }
+
+    function removeFromCart(itemId) {
+        const existingItem = cart.find(i => i.id === itemId);
+        if (existingItem) {
+            if (existingItem.quantity > 1) {
+                existingItem.quantity--;
+            } else {
+                cart = cart.filter(i => i.id !== itemId);
+            }
+        }
+        updateCart();
+        updateMenuQuantity(itemId);
+    }
+
+    function updateMenuQuantity(itemId) {
+        const qtySpan = document.getElementById(`qty-${itemId}`);
+        if (qtySpan) {
+            const cartItem = cart.find(i => i.id === itemId);
+            qtySpan.textContent = cartItem ? cartItem.quantity : 0;
+
+            const minusBtn = qtySpan.parentElement.querySelector('.minus-btn');
+            if (minusBtn) {
+                minusBtn.disabled = !cartItem || cartItem.quantity === 0;
+            }
+        }
+    }
+
+    function updateCart() {
+        const cartItems = document.getElementById("cartItems");
+        const cartTotal = document.getElementById("cartTotal");
+
+        if (!cartItems || !cartTotal) return;
+
+        cartItems.innerHTML = "";
+        let total = 0;
+
+        cart.forEach(item => {
+            const itemTotal = item.price * item.quantity;
+            total += itemTotal;
+
+            cartItems.innerHTML += `
+                <div class="cart-item">
+                    <div>
+                        <strong>${item.name}</strong> x ${item.quantity}
+                    </div>
+                    <div>₹${itemTotal}</div>
+                </div>
+            `;
+        });
+
+        cartTotal.textContent = total;
+    }
+
+    // ================= CHECKOUT =================
+    document.getElementById("checkoutBtn")?.addEventListener("click", () => {
+        if (!cart.length) {
+            alert("Cart is empty");
+            return;
+        }
+
+        checkoutModal.classList.add("active");
+
+        const checkoutItems = document.getElementById("checkoutItems");
+        const checkoutTotal = document.getElementById("checkoutTotal");
+        const qrContainer = document.getElementById("qrCodeContainer");
+        const confirmOrderBtn = document.getElementById("confirmOrderBtn");
+
+        checkoutItems.innerHTML = "";
+        let total = 0;
+
+        cart.forEach(item => {
+            const itemTotal = item.price * item.quantity;
+            total += itemTotal;
+
+            checkoutItems.innerHTML += `
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <span>${item.name} x ${item.quantity}</span>
+                    <span>₹${itemTotal}</span>
+                </div>
+            `;
+        });
+
+        checkoutTotal.textContent = total;
+        
+        // Hide QR code initially
+        qrContainer.style.display = "none";
+        qrContainer.innerHTML = "";
+        
+        // Reset to cash payment as default
+        const cashRadio = document.querySelector('input[name="paymentMethod"][value="cash"]');
+        if (cashRadio) {
+            cashRadio.checked = true;
+            confirmOrderBtn.textContent = "Confirm Order (Cash on Pickup)";
+        }
+    });
+
+    // CLOSE MODAL
+    closeModalBtn?.addEventListener("click", () => {
+        checkoutModal.classList.remove("active");
+    });
+
+    // PAYMENT METHOD CHANGE
+    const paymentRadios = document.querySelectorAll('input[name="paymentMethod"]');
+    paymentRadios.forEach(radio => {
+        radio.addEventListener('change', function(e) {
+            const qrContainer = document.getElementById("qrCodeContainer");
+            const checkoutTotal = document.getElementById("checkoutTotal");
+            const confirmOrderBtn = document.getElementById("confirmOrderBtn");
+            
+            if (this.value === 'online') {
+                const amount = parseFloat(checkoutTotal.textContent);
+                if (amount > 0) {
+                    generateQRCode(amount);
+                }
+                confirmOrderBtn.textContent = "Pay with UPI";
+            } else {
+                qrContainer.style.display = "none";
+                qrContainer.innerHTML = "";
+                confirmOrderBtn.textContent = "Confirm Order (Cash on Pickup)";
+            }
+        });
+    });
+
+    // GENERATE QR CODE - FIXED VERSION WITH WORKING IMAGES
+function generateQRCode(amount) {
+    const upiID = "9618919586-2@axl"; // CHANGE THIS TO YOUR ACTUAL UPI ID
+    const payeeName = "JNTUA Canteen";
+    const note = "Canteen Order";
+    
+    // Create UPI URL
+    const upiURL = `upi://pay?pa=${upiID}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}`;
+    
+    const qrContainer = document.getElementById("qrCodeContainer");
+    qrContainer.innerHTML = "";
+    qrContainer.style.display = "flex";
+    qrContainer.style.flexDirection = "column";
+    qrContainer.style.alignItems = "center";
+    qrContainer.style.justifyContent = "center";
+    qrContainer.style.padding = "20px";
+    qrContainer.style.backgroundColor = "#f9f9f9";
+    qrContainer.style.borderRadius = "10px";
+    qrContainer.style.margin = "15px 0";
+    
+    // Add payment instructions
+    const instructions = document.createElement('p');
+    instructions.innerHTML = `Scan to pay <strong>₹${amount}</strong><br>Using any UPI app`;
+    instructions.style.marginBottom = "15px";
+    instructions.style.fontWeight = "bold";
+    instructions.style.color = "#333";
+    qrContainer.appendChild(instructions);
+    
+    // METHOD 1: QR Server API (MOST RELIABLE)
+    const qrImg = document.createElement('img');
+    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(upiURL)}`;
+    qrImg.alt = "UPI QR Code";
+    qrImg.style.width = "220px";
+    qrImg.style.height = "220px";
+    qrImg.style.border = "3px solid white";
+    qrImg.style.borderRadius = "15px";
+    qrImg.style.boxShadow = "0 4px 8px rgba(0,0,0,0.1)";
+    qrImg.style.backgroundColor = "white";
+    qrImg.style.padding = "5px";
+    qrImg.style.cursor = "pointer";
+    qrImg.style.margin = "10px auto";
+    
+    // Add error handling
+    qrImg.onerror = function() {
+        console.log("QR Server failed, trying fallback...");
+        this.style.display = "none";
+        
+        // METHOD 2: Google Chart API (fallback)
+        const googleImg = document.createElement('img');
+        googleImg.src = `https://chart.googleapis.com/chart?chs=250x250&cht=qr&chl=${encodeURIComponent(upiURL)}`;
+        googleImg.alt = "UPI QR Code";
+        googleImg.style.width = "220px";
+        googleImg.style.height = "220px";
+        googleImg.style.border = "3px solid white";
+        googleImg.style.borderRadius = "15px";
+        googleImg.style.boxShadow = "0 4px 8px rgba(0,0,0,0.1)";
+        googleImg.style.backgroundColor = "white";
+        googleImg.style.padding = "5px";
+        googleImg.style.cursor = "pointer";
+        googleImg.style.margin = "10px auto";
+        
+        googleImg.onerror = function() {
+            console.log("Google Chart failed, showing text fallback");
+            this.style.display = "none";
+            
+            // METHOD 3: Text fallback with clickable link
+            const fallbackDiv = document.createElement('div');
+            fallbackDiv.style.padding = "30px";
+            fallbackDiv.style.backgroundColor = "#f0f0f0";
+            fallbackDiv.style.borderRadius = "10px";
+            fallbackDiv.style.textAlign = "center";
+            fallbackDiv.style.width = "100%";
+            fallbackDiv.innerHTML = `
+                <p style="margin-bottom: 15px; color: #666;">Click to pay via UPI:</p>
+                <a href="${upiURL}" style="display: inline-block; padding: 15px 30px; background: #FF6B6B; color: white; text-decoration: none; border-radius: 10px; font-weight: bold; font-size: 18px;">
+                    <i class="fas fa-mobile-alt"></i> Pay ₹${amount}
+                </a>
+                <p style="margin-top: 20px; font-weight: bold; font-size: 16px;">UPI ID: ${upiID}</p>
+            `;
+            qrContainer.appendChild(fallbackDiv);
+        };
+        
+        googleImg.addEventListener('click', () => {
+            window.location.href = upiURL;
+            setTimeout(() => {
+                placeOrder('online', amount);
+            }, 2000);
+        });
+        
+        qrContainer.appendChild(googleImg);
+    };
+    
+    // Make QR code clickable
+    qrImg.addEventListener('click', () => {
+        window.location.href = upiURL;
+        setTimeout(() => {
+            placeOrder('online', amount);
+        }, 2000);
+    });
+    
+    qrContainer.appendChild(qrImg);
+    
+    // Add UPI ID text
+    const upiText = document.createElement('p');
+    upiText.innerHTML = `UPI ID: <strong>${upiID}</strong>`;
+    upiText.style.fontSize = "14px";
+    upiText.style.color = "#666";
+    upiText.style.marginTop = "15px";
+    upiText.style.marginBottom = "5px";
+    upiText.style.padding = "8px 12px";
+    upiText.style.backgroundColor = "#f0f0f0";
+    upiText.style.borderRadius = "5px";
+    upiText.style.fontFamily = "monospace";
+    upiText.style.wordBreak = "break-all";
+    qrContainer.appendChild(upiText);
+    
+    // Add copy button
+    const copyButton = document.createElement('button');
+    copyButton.innerHTML = '<i class="fas fa-copy"></i> Copy UPI ID';
+    copyButton.style.marginTop = '10px';
+    copyButton.style.padding = '10px 25px';
+    copyButton.style.backgroundColor = '#4ECDC4';
+    copyButton.style.color = 'white';
+    copyButton.style.border = 'none';
+    copyButton.style.borderRadius = '5px';
+    copyButton.style.cursor = 'pointer';
+    copyButton.style.fontSize = '14px';
+    copyButton.style.fontWeight = 'bold';
+    
+    copyButton.addEventListener('click', () => {
+        navigator.clipboard.writeText(upiID).then(() => {
+            copyButton.innerHTML = '<i class="fas fa-check"></i> Copied!';
+            copyButton.style.backgroundColor = '#06D6A0';
+            setTimeout(() => {
+                copyButton.innerHTML = '<i class="fas fa-copy"></i> Copy UPI ID';
+                copyButton.style.backgroundColor = '#4ECDC4';
+            }, 2000);
+        }).catch(() => {
+            alert('Please copy this UPI ID manually: ' + upiID);
+        });
+    });
+    
+    qrContainer.appendChild(copyButton);
+    
+    // Add note about auto-confirmation
+    const autoNote = document.createElement('div');
+    autoNote.style.marginTop = "15px";
+    autoNote.style.textAlign = "center";
+    autoNote.style.padding = "10px";
+    autoNote.style.backgroundColor = "#d4edda";
+    autoNote.style.borderRadius = "5px";
+    autoNote.style.width = "100%";
+    autoNote.innerHTML = `
+        <p style="margin-bottom: 5px; color: #155724;">
+            <i class="fas fa-info-circle"></i> 
+            Click QR code to pay. Order will auto-confirm.
+        </p>
+    `;
+    qrContainer.appendChild(autoNote);
+}
+    // ================= PLACE ORDER FUNCTION =================
+    async function placeOrder(paymentMethod, totalAmount) {
+        try {
+            const response = await fetch(`${API_URL}/orders`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    items: cart,
+                    totalAmount,
+                    paymentMethod
+                })
+            });
+
+            if (response.ok) {
+                // Show success message
+                const successMsg = document.createElement('div');
+                successMsg.style.position = 'fixed';
+                successMsg.style.top = '20px';
+                successMsg.style.right = '20px';
+                successMsg.style.backgroundColor = '#06D6A0';
+                successMsg.style.color = 'white';
+                successMsg.style.padding = '15px 25px';
+                successMsg.style.borderRadius = '8px';
+                successMsg.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+                successMsg.style.zIndex = '9999';
+                successMsg.style.animation = 'slideIn 0.3s';
+                successMsg.innerHTML = '<i class="fas fa-check-circle"></i> Order placed successfully!';
+                document.body.appendChild(successMsg);
+                
+                setTimeout(() => {
+                    successMsg.remove();
+                }, 3000);
+                
+                cart = [];
+                updateCart();
+                checkoutModal.classList.remove("active");
+                
+                // Clear QR code
+                document.getElementById("qrCodeContainer").innerHTML = "";
+                document.getElementById("qrCodeContainer").style.display = "none";
+                
+                loadMenu();
+                
+                // If on orders page, refresh orders
+                if (document.getElementById("studentOrders")?.classList.contains("active")) {
+                    loadStudentOrders();
+                }
+            } else {
+                const data = await response.json();
+                alert(data.error || "Order failed");
+            }
+        } catch (error) {
+            alert("Server error. Please try again.");
+        }
+    }
+
+    // ================= CONFIRM ORDER (for Cash) =================
+    confirmOrderBtn?.addEventListener("click", async () => {
+        const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value;
+        const totalAmount = parseFloat(document.getElementById("checkoutTotal").textContent);
+
+        if (paymentMethod === 'cash') {
+            await placeOrder('cash', totalAmount);
+        }
+    });
+
+   // ================= LOAD WORKER MENU =================
+async function loadWorkerMenu() {
+    try {
+        const response = await fetch(`${API_URL}/menu`);
+        const items = await response.json();
+        
+        const menuContainer = document.getElementById("workerMenuContainer");
+        if (!menuContainer) return;
+
+        menuContainer.innerHTML = "";
+
+        if (items.length === 0) {
+            menuContainer.innerHTML = "<p>No menu items available</p>";
+            return;
+        }
+
+        items.forEach(item => {
+            menuContainer.innerHTML += `
+                <div class="menu-item" style="margin-bottom: 15px;">
+                    <div class="menu-item-content" style="display: flex; justify-content: space-between; align-items: center; padding: 15px;">
+                        <div>
+                            <h3 style="margin: 0 0 5px 0;">${item.name}</h3>
+                            <p style="margin: 0 0 5px 0; color: #666;">${item.description || 'Delicious food item'}</p>
+                            <p style="margin: 0; font-weight: bold; color: #FF6B6B;">₹${item.price}</p>
+                            <p style="margin: 5px 0 0 0; font-size: 12px; color: ${item.is_available ? '#28a745' : '#dc3545'};">
+                                ${item.is_available ? '✓ Available' : '✗ Not Available'}
+                            </p>
+                        </div>
+                        <div>
+                            <button class="btn btn-small btn-outline edit-menu-item" data-id="${item.id}" style="margin-right: 5px;">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="btn btn-small btn-danger delete-menu-item" data-id="${item.id}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        // Add event listeners for edit and delete buttons
+        document.querySelectorAll('.edit-menu-item').forEach(btn => {
+            btn.addEventListener('click', () => editMenuItem(btn.dataset.id));
+        });
+
+        document.querySelectorAll('.delete-menu-item').forEach(btn => {
+            btn.addEventListener('click', () => deleteMenuItem(btn.dataset.id));
+        });
+
+    } catch (error) {
+        console.error("Error loading worker menu:", error);
+        const menuContainer = document.getElementById("workerMenuContainer");
+        if (menuContainer) {
+            menuContainer.innerHTML = "<p style='color: #dc3545;'>Error loading menu items</p>";
+        }
+    }
+}
+
+// ================= EDIT MENU ITEM =================
+function editMenuItem(itemId) {
+    const item = menuItems.find(i => i.id == itemId);
+    if (!item) return;
+    
+    // You can implement edit functionality here
+    alert(`Edit functionality for ${item.name} - Implement this based on your needs`);
+}
+
+// ================= DELETE MENU ITEM =================
+async function deleteMenuItem(itemId) {
+    if (!confirm('Are you sure you want to delete this item?')) return;
+    
+    // You need to implement the DELETE endpoint on your server first
+    alert('Delete functionality - Requires backend API endpoint');
+}
+
+// ================= ADD NEW MENU ITEM =================
+document.getElementById("addMenuItemBtn")?.addEventListener("click", () => {
+    alert('Add menu item - Implement this based on your needs');
+});
+
+// ================= SETUP WORKER NAVIGATION =================
+function setupWorkerNavigation() {
+    console.log("Setting up worker navigation");
+    
+    const links = document.querySelectorAll("#workerDashboard .nav-link");
+
+    links.forEach(link => {
+        link.addEventListener("click", (e) => {
+            e.preventDefault();
+
+            const pageId = link.getAttribute("data-page");
+            console.log("Worker navigation clicked:", pageId);
+
+            // Update active link
+            links.forEach(l => l.classList.remove("active"));
+            link.classList.add("active");
+
+            // Hide all pages
+            document.querySelectorAll("#workerDashboard .page-content")
+                .forEach(page => page.classList.remove("active"));
+
+            // Show selected page
+            const page = document.getElementById(pageId);
+            if (page) {
+                page.classList.add("active");
+                
+                // Load appropriate data based on page
+                if (pageId === "workerOrders") {
+                    console.log("Loading worker orders...");
+                    loadAllOrders(); // This function should exist
+                } else if (pageId === "workerMenu") {
+                    console.log("Loading worker menu...");
+                    loadMenuItemsForWorker(); // This function should exist
+                }
+            }
+        });
+    });
+
+    // Load default page (orders)
+    const defaultLink = document.querySelector("#workerDashboard .nav-link");
+    if (defaultLink) {
+        defaultLink.click();
+    }
+}
+
+// ================= LOAD MENU ITEMS FOR WORKER =================
+async function loadMenuItemsForWorker() {
+    try {
+        console.log("Loading menu items for worker...");
+        
+        const response = await fetch(`${API_URL}/menu`);
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const items = await response.json();
+        console.log("Menu items loaded:", items);
+        
+        const menuContainer = document.getElementById("workerMenuContainer");
+        if (!menuContainer) {
+            console.error("Worker menu container not found!");
+            return;
+        }
+
+        menuContainer.innerHTML = "";
+
+        if (items.length === 0) {
+            menuContainer.innerHTML = "<p style='text-align: center; padding: 20px;'>No menu items available</p>";
+            return;
+        }
+
+        items.forEach(item => {
+            const menuItem = document.createElement('div');
+            menuItem.className = 'menu-item';
+            menuItem.style.marginBottom = '15px';
+            menuItem.style.backgroundColor = 'white';
+            menuItem.style.borderRadius = '10px';
+            menuItem.style.boxShadow = '0 2px 5px rgba(0,0,0,0.1)';
+            
+            menuItem.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px;">
+                    <div style="flex: 1;">
+                        <h3 style="margin: 0 0 10px 0; color: #2D3047;">${item.name}</h3>
+                        <p style="margin: 0 0 10px 0; color: #666;">${item.description || 'Delicious food item'}</p>
+                        <p style="margin: 0 0 10px 0; font-weight: bold; color: #FF6B6B; font-size: 1.2rem;">₹${item.price}</p>
+                        <p style="margin: 0; font-size: 14px; color: ${item.is_available ? '#28a745' : '#dc3545'};">
+                            <i class="fas ${item.is_available ? 'fa-check-circle' : 'fa-times-circle'}"></i>
+                            ${item.is_available ? 'Available' : 'Not Available'}
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn btn-small btn-outline edit-menu-item" data-id="${item.id}" style="padding: 8px 15px;">
+                            <i class="fas fa-edit"></i> Edit
+                        </button>
+                        <button class="btn btn-small btn-danger delete-menu-item" data-id="${item.id}" style="padding: 8px 15px;">
+                            <i class="fas fa-trash"></i> Delete
+                        </button>
+                    </div>
+                </div>
+            `;
+            menuContainer.appendChild(menuItem);
+        });
+
+        // Add event listeners for edit and delete buttons
+        document.querySelectorAll('.edit-menu-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const itemId = btn.dataset.id;
+                const item = items.find(i => i.id == itemId);
+                if (item) {
+                    alert(`Edit functionality for ${item.name} - Implement based on your needs`);
+                }
+            });
+        });
+
+        document.querySelectorAll('.delete-menu-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const itemId = btn.dataset.id;
+                const item = items.find(i => i.id == itemId);
+                if (item) {
+                    if (confirm(`Are you sure you want to delete ${item.name}?`)) {
+                        alert('Delete functionality - Requires backend API endpoint');
+                    }
+                }
+            });
+        });
+
+    } catch (error) {
+        console.error("Error loading worker menu:", error);
+        const menuContainer = document.getElementById("workerMenuContainer");
+        if (menuContainer) {
+            menuContainer.innerHTML = "<p style='color: #dc3545; text-align: center; padding: 20px;'>Error loading menu items. Please try again.</p>";
+        }
+    }
+}
+
+// ================= ADD MENU ITEM BUTTON =================
+document.addEventListener("DOMContentLoaded", function() {
+    // Add event listener for add menu item button
+    const addBtn = document.getElementById("addMenuItemBtn");
+    if (addBtn) {
+        addBtn.addEventListener("click", () => {
+            alert('Add menu item functionality - Implement based on your needs');
+        });
+    }
+});
+
+    // ================= LOAD PROFILE =================
+    async function loadProfile() {
+        try {
+            const response = await fetch(`${API_URL}/profile`, {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                document.getElementById("studentProfile").innerHTML =
+                    "<p>Failed to load profile</p>";
+                return;
+            }
+
+            document.getElementById("studentProfile").innerHTML = `
+                <div class="profile-card">
+                    <p><strong>Name:</strong> ${data.full_name}</p>
+                    <p><strong>Admission No:</strong> ${data.admission_number}</p>
+                    <p><strong>Email:</strong> ${data.email || "-"}</p>
+                    <p><strong>Phone:</strong> ${data.phone || "-"}</p>
+                    <p><strong>User Type:</strong> ${data.user_type}</p>
+                </div>
+            `;
+        } catch (err) {
+            document.getElementById("studentProfile").innerHTML =
+                "<p>Server error loading profile</p>";
+        }
+    }
+
+    // Close modal when clicking outside
+    window.addEventListener('click', (e) => {
+        if (e.target === checkoutModal) {
+            checkoutModal.classList.remove('active');
+            document.getElementById("qrCodeContainer").innerHTML = "";
+            document.getElementById("qrCodeContainer").style.display = "none";
+        }
+    });
+});

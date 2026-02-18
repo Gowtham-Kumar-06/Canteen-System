@@ -1,0 +1,326 @@
+const express = require('express');
+const mysql = require("mysql2/promise");
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const cors = require('cors');
+const path = require('path');
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 5002;
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+let db;
+
+async function connectDB() {
+    db = await mysql.createConnection({
+        host: "localhost",
+        user: "root",
+        password: "nani84421",
+        database: "canteen_system",
+        port:5320
+    });
+
+    console.log("Connected to MySQL database");
+}
+
+connectDB();
+
+
+// db.connect(err => {
+//     if (err) {
+//         console.error('Database connection failed:', err);
+//         process.exit(1);
+//     }
+//     console.log('Connected to MySQL database');
+// });
+
+const JWT_SECRET = "super-secret-key";
+
+function authenticateToken(req, res, next) {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token) return res.status(401).json({ error: "Token required" });
+
+    jwt.verify(token, JWT_SECRET, (err, user) => {
+        if (err) return res.status(403).json({ error: "Invalid token" });
+        req.user = user;
+        next();
+    });
+}
+
+////////////////////////////////////////////////////
+// REGISTER
+////////////////////////////////////////////////////
+app.post('/api/register', async (req, res) => {
+
+    const { admission_number, full_name, email, phone, password, user_type } = req.body;
+
+    if (!admission_number || !password || !full_name) {
+        return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    
+
+////////////////////////////////////////////////////
+// LOGIN
+////////////////////////////////////////////////////
+app.post('/api/login', (req, res) => {
+
+    const { admission_number, password } = req.body;
+
+    db.query(
+        'SELECT * FROM users WHERE admission_number = ?',
+        [admission_number],
+        async (err, results) => {
+
+            if (err) return res.status(500).json({ error: err.message });
+            if (results.length === 0)
+                return res.status(401).json({ error: "Invalid credentials" });
+
+            const user = results[0];
+            const valid = await bcrypt.compare(password, user.password);
+
+            if (!valid)
+                return res.status(401).json({ error: "Invalid credentials" });
+
+            const token = jwt.sign(
+{
+    id: user.id,
+    admission_number: user.admission_number,
+    user_type: user.user_type,
+    name: user.full_name
+},
+JWT_SECRET,
+{ expiresIn: "24h" }
+);
+
+
+            res.json({ token });
+        }
+    );
+});
+
+////////////////////////////////////////////////////
+// GET MENU
+////////////////////////////////////////////////////
+app.get('/api/menu', (req, res) => {
+
+    db.query(
+        'SELECT * FROM menu_items WHERE is_available = 1',
+        (err, results) => {
+            if (err) return res.status(500).json({ error: err.message });
+            res.json(results);
+        }
+    );
+});
+
+////////////////////////////////////////////////////
+// PROFILE
+////////////////////////////////////////////////////
+app.get('/api/users/profile', authenticateToken, (req, res) => {
+
+    db.query(
+        'SELECT admission_number, full_name, email, phone, user_type FROM users WHERE id = ?',
+        [req.user.id],
+        (err, results) => {
+            if (err) return res.status(500).json({ error: err.message });
+            res.json(results[0]);
+        }
+    );
+});
+
+////////////////////////////////////////////////////
+// PLACE ORDER  (THIS FIXES YOUR ERROR)
+////////////////////////////////////////////////////
+/////////////////////////////////////////////////
+// CREATE ORDER
+/////////////////////////////////////////////////
+
+app.post('/api/orders', authenticateToken, (req, res) => {
+
+    const { items, total_amount, payment_method } = req.body;
+
+    if (!items || items.length === 0) {
+        return res.status(400).json({ error: "Cart is empty" });
+    }
+
+    // ✅ DEFINE orderNumber HERE
+    const orderNumber = "ORD" + Date.now();
+
+    const paymentStatus =
+        payment_method === "online" ? "paid" : "pending";
+
+    db.query(
+        `INSERT INTO orders 
+        (order_number, user_id, admission_number, total_amount, status, payment_method, payment_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+            orderNumber,                 // ✅ NOW IT EXISTS
+            req.user.id,
+            req.user.admission_number,
+            total_amount,
+            "pending",
+            payment_method,
+            paymentStatus
+        ],
+        (err, result) => {
+
+            if (err) {
+                console.error("Order Insert Error:", err);
+                return res.status(500).json({ error: err.message });
+            }
+
+            const orderId = result.insertId;
+
+            items.forEach(item => {
+                db.query(
+                    `INSERT INTO order_items 
+                    (order_id, menu_item_id, quantity, price)
+                    VALUES (?, ?, ?, ?)`,
+                    [orderId, item.id, item.quantity, item.price]
+                );
+            });
+
+            res.json({ message: "Order placed successfully" });
+        }
+    );
+
+
+    /////////////////////////////////////////////////
+// GET ALL ORDERS (For Worker/Admin)
+/////////////////////////////////////////////////
+
+app.get('/api/orders', authenticateToken, (req, res) => {
+
+    if (req.user.user_type !== 'worker' && req.user.user_type !== 'admin') {
+        return res.status(403).json({ error: "Access denied" });
+    }
+
+    db.query(
+        `SELECT o.*, u.full_name 
+         FROM orders o
+         JOIN users u ON o.user_id = u.id
+         ORDER BY o.order_date DESC`,
+        (err, results) => {
+            if (err) {
+                console.error("Fetch orders error:", err);
+                return res.status(500).json({ error: err.message });
+            }
+            res.json(results);
+            res.json({ message: "Order placed successfully" });
+        }
+    );
+});
+
+// ================= UPDATE ORDER STATUS =================
+app.put('/api/orders/:id/status', authenticateToken, (req, res) => {
+
+    // Only worker or admin can update
+    if (req.user.user_type !== 'worker' && req.user.user_type !== 'admin') {
+        return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    const { status } = req.body;
+    const orderId = req.params.id;
+
+    db.query(
+        "UPDATE orders SET status = ? WHERE id = ?",
+        [status, orderId],
+        (err, result) => {
+            if (err) {
+                console.error("Status update error:", err);
+                return res.status(500).json({ error: err.message });
+            }
+
+            res.json({ message: "Order status updated successfully" });
+        }
+    );
+});
+
+
+
+    // INSERT INTO orders table
+    db.query(
+        `INSERT INTO orders 
+        (order_number, user_id, admission_number, total_amount, status, payment_method, payment_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+            orderNumber,
+            req.user.id,
+            req.user.admission_number,
+            totalAmount,
+            'pending',            // status column
+            paymentMethod,
+            paymentMethod === 'online' ? 'paid' : 'pending'
+        ],
+        (err, result) => {
+            if (err) {
+                console.error("Order insert error:", err);
+                return res.status(500).json({ error: err.message });
+            }
+
+            const orderId = result.insertId;
+
+            // Insert order items
+            items.forEach(item => {
+                db.query(
+                    `INSERT INTO order_items 
+                    (order_id, menu_item_id, quantity, price)
+                    VALUES (?, ?, ?, ?)`,
+                    [
+                        orderId,
+                        item.id,
+                        item.quantity,
+                        item.price
+                    ]
+                );
+            });
+
+            res.json({ message: "Order placed successfully" });
+        }
+    );
+});
+
+////////////////////////////////////////////////////
+// GET STUDENT ORDERS
+////////////////////////////////////////////////////
+app.get('/api/orders/my-orders', authenticateToken, (req, res) => {
+
+    db.query(
+        'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC',
+        [req.user.id],
+        (err, results) => {
+            if (err) return res.status(500).json({ error: err.message });
+            res.json(results);
+        }
+    );
+});
+
+app.get("/api/profile", authenticateToken, async (req, res) => {
+    try {
+        const [rows] = await db.execute(
+            "SELECT full_name, admission_number, email, phone, user_type FROM users WHERE id = ?",
+            [req.user.id]
+        );
+
+        res.json(rows[0]);
+
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Server error" });
+    }
+});
+
+
+////////////////////////////////////////////////////
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});
+});

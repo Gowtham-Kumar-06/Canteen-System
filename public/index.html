@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canteen Pre-Order System</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Login Page -->
+    <div id="loginPage" class="page active">
+        <div class="login-container">
+            <div class="login-header">
+                <h1><i class="fas fa-utensils"></i> Canteen Pre-Order System</h1>
+                <p>Order your favorite food in advance!</p>
+            </div>
+            
+            <div class="login-card">
+                <h2>Login</h2>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="loginAdmissionNumber"><i class="fas fa-id-card"></i> Admission Number</label>
+                        <input type="text" id="loginAdmissionNumber" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="loginPassword"><i class="fas fa-lock"></i> Password</label>
+                        <input type="password" id="loginPassword" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Login</button>
+                    
+                    <div class="form-footer">
+                        <p>Don't have an account? <a href="#" id="showRegister">Register here</a></p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Registration Page -->
+    <div id="registerPage" class="page">
+        <div class="register-container">
+            <div class="register-header">
+                <h1><i class="fas fa-user-plus"></i> Create Account</h1>
+                <p>Join our canteen system</p>
+            </div>
+            
+            <div class="register-card">
+                <h2>Register</h2>
+                <form id="registerForm">
+                    <div class="form-group">
+                        <label for="regAdmissionNumber"><i class="fas fa-id-card"></i> Admission Number *</label>
+                        <input type="text" id="regAdmissionNumber" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regFullName"><i class="fas fa-user"></i> Full Name *</label>
+                        <input type="text" id="regFullName" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regEmail"><i class="fas fa-envelope"></i> Email</label>
+                        <input type="email" id="regEmail">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regPhone"><i class="fas fa-phone"></i> Phone Number</label>
+                        <input type="tel" id="regPhone">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regUserType"><i class="fas fa-users"></i> I am a</label>
+                        <select id="regUserType" required>
+                            <option value="student">Student</option>
+                            <option value="worker">Canteen Worker</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regPassword"><i class="fas fa-lock"></i> Password *</label>
+                        <input type="password" id="regPassword" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regConfirmPassword"><i class="fas fa-lock"></i> Confirm Password *</label>
+                        <input type="password" id="regConfirmPassword" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Register</button>
+                    
+                    <div class="form-footer">
+                        <p>Already have an account? <a href="#" id="showLogin">Login here</a></p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="appContainer" class="page">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <div class="nav-brand">
+                <h1><i class="fas fa-utensils"></i> Canteen System</h1>
+            </div>
+            <div class="nav-user" id="navUserInfo">
+                <span id="userName"></span>
+                <button id="logoutBtn" class="btn btn-small btn-outline">Logout</button>
+            </div>
+        </nav>
+
+        <!-- Student Dashboard -->
+        <div id="studentDashboard" class="dashboard">
+            <div class="sidebar">
+                <ul class="nav-menu">
+                    <li><a href="#" class="nav-link active" data-page="studentMenu"><i class="fas fa-home"></i> Menu</a></li>
+                    <li><a href="#" class="nav-link" data-page="studentOrders"><i class="fas fa-history"></i> My Orders</a></li>
+                    <li><a href="#" class="nav-link" data-page="studentProfile"><i class="fas fa-user"></i> Profile</a></li>
+                </ul>
+            </div>
+
+            <div class="main-content">
+                <!-- Student Menu Page -->
+                <div id="studentMenu" class="page-content active">
+                    <h2><i class="fas fa-utensils"></i> Today's Menu</h2>
+                    <div class="menu-container" id="menuContainer">
+                        <!-- Menu items will be loaded here -->
+                    </div>
+                    
+                    <div class="cart-section">
+                        <h3><i class="fas fa-shopping-cart"></i> Your Cart</h3>
+                        <div class="cart-items" id="cartItems">
+                            <!-- Cart items will be loaded here -->
+                        </div>
+                        <div class="cart-total">
+                            <h4>Total: ₹<span id="cartTotal">0</span></h4>
+                            <button id="checkoutBtn" class="btn btn-success">Proceed to Checkout</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Student Orders Page -->
+                <div id="studentOrders" class="page-content">
+                    <h2><i class="fas fa-history"></i> My Orders</h2>
+                    <div class="orders-container" id="studentOrdersContainer">
+                        <!-- Orders will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Student Profile Page -->
+                <div id="studentProfile" class="page-content">
+                    <h2><i class="fas fa-user"></i> My Profile</h2>
+                    <div class="profile-card">
+                        <div class="profile-info" id="profileInfo">
+                            <!-- Profile info will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Worker Dashboard -->
+        <div id="workerDashboard" class="dashboard">
+            <div class="sidebar">
+                <ul class="nav-menu">
+                    <li><a href="#" class="nav-link active" data-page="workerOrders"><i class="fas fa-clipboard-list"></i> Orders</a></li>
+                    <li><a href="#" class="nav-link" data-page="workerMenu"><i class="fas fa-utensils"></i> Menu Items</a></li>
+                </ul>
+            </div>
+
+            <div class="main-content">
+                <!-- Worker Orders Page -->
+                <div id="workerOrders" class="page-content active">
+                    <h2><i class="fas fa-clipboard-list"></i> All Orders</h2>
+                    <div class="filters">
+                        <select id="orderFilter">
+                            <option value="all">All Orders</option>
+                            <option value="pending">Pending</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="preparing">Preparing</option>
+                            <option value="ready">Ready</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                    </div>
+                    <div class="orders-container" id="workerOrdersContainer">
+                        <!-- Orders will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Worker Menu Page -->
+<div id="workerMenu" class="page-content">
+    <h2><i class="fas fa-utensils"></i> Menu Items</h2>
+    <button id="addMenuItemBtn" class="btn btn-primary" style="margin-bottom: 20px;">
+        <i class="fas fa-plus"></i> Add New Item
+    </button>
+    <div class="menu-items-container" id="workerMenuContainer">
+        <!-- Menu items will be loaded here -->
+        <p>Loading menu items...</p>
+    </div>
+</div>
+            </div>
+        </div>
+
+        <!-- Admin Dashboard -->
+        <div id="adminDashboard" class="dashboard">
+            <div class="sidebar">
+                <ul class="nav-menu">
+                    <li><a href="#" class="nav-link active" data-page="adminStats"><i class="fas fa-chart-bar"></i> Statistics</a></li>
+                    <li><a href="#" class="nav-link" data-page="adminOrders"><i class="fas fa-clipboard-list"></i> All Orders</a></li>
+                    <li><a href="#" class="nav-link" data-page="adminMenu"><i class="fas fa-utensils"></i> Menu Management</a></li>
+                    <li><a href="#" class="nav-link" data-page="adminUsers"><i class="fas fa-users"></i> Users</a></li>
+                </ul>
+            </div>
+
+            <div class="main-content">
+                <!-- Admin Statistics Page -->
+                <div id="adminStats" class="page-content active">
+                    <h2><i class="fas fa-chart-bar"></i> Dashboard Statistics</h2>
+                    <div class="stats-grid" id="statsContainer">
+                        <!-- Statistics will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Admin Orders Page -->
+                <div id="adminOrders" class="page-content">
+                    <h2><i class="fas fa-clipboard-list"></i> All Orders</h2>
+                    <div class="orders-container" id="adminOrdersContainer">
+                        <!-- Orders will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Admin Menu Page -->
+                <div id="adminMenu" class="page-content">
+                    <h2><i class="fas fa-utensils"></i> Menu Management</h2>
+                    <button id="addMenuItemBtn" class="btn btn-primary">Add New Item</button>
+                    <div class="menu-items-container" id="adminMenuContainer">
+                        <!-- Menu items will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Admin Users Page -->
+                <div id="adminUsers" class="page-content">
+                    <h2><i class="fas fa-users"></i> User Management</h2>
+                    <div class="users-container" id="usersContainer">
+                        <!-- Users will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+<div id="checkoutModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2><i class="fas fa-shopping-cart"></i> Checkout</h2>
+            <span class="close-modal">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div id="checkoutItems" style="max-height: 200px; overflow-y: auto; margin-bottom: 15px; padding: 10px; background: #f8f9fa; border-radius: 8px;"></div>
+
+            <h3 style="text-align: right; margin: 20px 0; padding: 10px; background: #e9ecef; border-radius: 8px;">
+                Total Amount: <span style="color: #FF6B6B;">₹<span id="checkoutTotal">0</span></span>
+            </h3>
+
+            <div style="margin: 20px 0;">
+                <h4 style="margin-bottom: 15px;">Payment Method</h4>
+                <label style="display: block; margin: 10px 0; padding: 10px; border: 2px solid #e1e5e9; border-radius: 8px; cursor: pointer;">
+                    <input type="radio" name="paymentMethod" value="cash" checked>
+                    <i class="fas fa-money-bill-wave" style="color: #28a745; margin: 0 10px;"></i>
+                    Cash on Pickup
+                </label>
+                <label style="display: block; margin: 10px 0; padding: 10px; border: 2px solid #e1e5e9; border-radius: 8px; cursor: pointer;">
+                    <input type="radio" name="paymentMethod" value="online">
+                    <i class="fas fa-mobile-alt" style="color: #007bff; margin: 0 10px;"></i>
+                    Online Payment (UPI)
+                </label>
+            </div>
+
+            <!-- QR CODE CONTAINER -->
+            <div id="qrCodeContainer" style="display: none; text-align: center; margin: 20px 0; min-height: 300px;">
+                <!-- QR code will be generated here -->
+            </div>
+
+            <button id="confirmOrderBtn" class="btn btn-success" style="width: 100%; padding: 15px; font-size: 18px; margin-top: 20px;">
+                <i class="fas fa-check"></i> Confirm Order (Cash on Pickup)
+            </button>
+        </div>
+    </div>
+</div>
+    <!-- Add/Edit Menu Item Modal -->
+    <div id="menuItemModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add Menu Item</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="menuItemForm">
+                    <div class="form-group">
+                        <label for="itemName">Item Name</label>
+                        <input type="text" id="itemName" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="itemDescription">Description</label>
+                        <textarea id="itemDescription" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="itemPrice">Price (₹)</label>
+                        <input type="number" id="itemPrice" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="itemCategory">Category</label>
+                        <select id="itemCategory">
+                            <option value="Main Course">Main Course</option>
+                            <option value="Starter">Starter</option>
+                            <option value="Breakfast">Breakfast</option>
+                            <option value="Beverage">Beverage</option>
+                            <option value="Snack">Snack</option>
+                            <option value="Fast Food">Fast Food</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="itemImage">Image URL</label>
+                        <input type="text" id="itemImage" placeholder="Optional">
+                    </div>
+                    <div class="form-group" id="availabilityField">
+                        <label>
+                            <input type="checkbox" id="itemAvailable" checked>
+                            <span>Available</span>
+                        </label>
+                    </div>
+                    <input type="hidden" id="itemId">
+                    <button type="submit" class="btn btn-primary">Save Item</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Menu Item Modal -->
+<div id="menuItemModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <div class="modal-header" style="background: linear-gradient(135deg, #FF6B6B 0%, #FF8E8E 100%);">
+            <h2 id="modalTitle" style="color: white; margin: 0;"><i class="fas fa-utensils"></i> Add Menu Item</h2>
+            <span class="close-modal" id="closeMenuItemModal" style="color: white; font-size: 28px;">&times;</span>
+        </div>
+        <div class="modal-body" style="padding: 25px;">
+            <form id="menuItemForm">
+                <div class="form-group">
+                    <label for="itemName" style="font-weight: 600; color: #2D3047;">
+                        <i class="fas fa-tag"></i> Item Name *
+                    </label>
+                    <input type="text" id="itemName" required 
+                           style="width: 100%; padding: 12px; border: 2px solid #e1e5e9; border-radius: 8px; font-size: 16px;">
+                </div>
+                
+                <div class="form-group">
+                    <label for="itemDescription" style="font-weight: 600; color: #2D3047;">
+                        <i class="fas fa-align-left"></i> Description
+                    </label>
+                    <textarea id="itemDescription" rows="3" 
+                              style="width: 100%; padding: 12px; border: 2px solid #e1e5e9; border-radius: 8px; font-size: 16px;"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="itemPrice" style="font-weight: 600; color: #2D3047;">
+                        <i class="fas fa-rupee-sign"></i> Price (₹) *
+                    </label>
+                    <input type="number" id="itemPrice" step="0.01" min="0" required 
+                           style="width: 100%; padding: 12px; border: 2px solid #e1e5e9; border-radius: 8px; font-size: 16px;">
+                </div>
+                
+                <div class="form-group">
+                    <label for="itemCategory" style="font-weight: 600; color: #2D3047;">
+                        <i class="fas fa-list"></i> Category
+                    </label>
+                    <select id="itemCategory" 
+                            style="width: 100%; padding: 12px; border: 2px solid #e1e5e9; border-radius: 8px; font-size: 16px;">
+                        <option value="Main Course">Main Course</option>
+                        <option value="Starter">Starter</option>
+                        <option value="Breakfast">Breakfast</option>
+                        <option value="Beverage">Beverage</option>
+                        <option value="Snack">Snack</option>
+                        <option value="Fast Food">Fast Food</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                        <input type="checkbox" id="itemAvailable" checked style="width: 18px; height: 18px;">
+                        <span style="font-weight: 600; color: #2D3047;">
+                            <i class="fas fa-check-circle" style="color: #28a745;"></i> Available for ordering
+                        </span>
+                    </label>
+                </div>
+                
+                <input type="hidden" id="itemId">
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 2; padding: 14px; font-size: 16px;">
+                        <i class="fas fa-save"></i> Save Item
+                    </button>
+                    <button type="button" class="btn btn-outline" id="cancelMenuItemBtn" style="flex: 1; padding: 14px; font-size: 16px;">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteConfirmModal" class="modal">
+    <div class="modal-content" style="max-width: 400px; text-align: center;">
+        <div class="modal-header" style="background: linear-gradient(135deg, #dc3545 0%, #ff6b6b 100%);">
+            <h2 style="color: white; margin: 0;"><i class="fas fa-exclamation-triangle"></i> Confirm Delete</h2>
+            <span class="close-modal" id="closeDeleteModal" style="color: white; font-size: 28px;">&times;</span>
+        </div>
+        <div class="modal-body" style="padding: 30px;">
+            <i class="fas fa-trash-alt" style="font-size: 48px; color: #dc3545; margin-bottom: 20px;"></i>
+            <p style="font-size: 18px; margin-bottom: 20px; color: #2D3047;">
+                Are you sure you want to delete <strong id="deleteItemName"></strong>?
+            </p>
+            <p style="color: #666; margin-bottom: 25px;">This action cannot be undone.</p>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-danger" id="confirmDeleteBtn" style="flex: 1; padding: 12px;">
+                    <i class="fas fa-trash"></i> Delete
+                </button>
+                <button class="btn btn-outline" id="cancelDeleteBtn" style="flex: 1; padding: 12px;">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success/Error Toast Notification -->
+<div id="toastNotification" style="position: fixed; top: 20px; right: 20px; z-index: 9999; display: none;">
+    <div style="background: white; border-radius: 10px; padding: 15px 25px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 12px; min-width: 300px; border-left: 4px solid #28a745;">
+        <i id="toastIcon" class="fas fa-check-circle" style="font-size: 24px; color: #28a745;"></i>
+        <div>
+            <div id="toastTitle" style="font-weight: bold; margin-bottom: 5px;">Success</div>
+            <div id="toastMessage" style="color: #666;">Operation completed successfully</div>
+        </div>
+        <button onclick="hideToast()" style="margin-left: auto; background: none; border: none; cursor: pointer; font-size: 18px;">&times;</button>
+    </div>
+</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
