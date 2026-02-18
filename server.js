@@ -13,21 +13,31 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-let db;
+// TiDB Cloud connection pool
+let pool;
 
-async function connectDB() {
-    db = await mysql.createConnection({
-        host: "localhost",
-        user: "root",
-        password: "nani84421",
-        database: "canteen_system",
-        port: 5320
-    });
-    console.log("Connected to MySQL database");
+async function getPool() {
+    if (!pool) {
+        pool = mysql.createPool({
+            host: process.env.TIDB_HOST,        // From TiDB Cloud
+            user: process.env.TIDB_USER,         // From TiDB Cloud
+            password: process.env.TIDB_PASSWORD, // Generated password
+            database: process.env.TIDB_DATABASE, // 'canteen_system'
+            port: 4000,                          // TiDB uses port 4000
+            ssl: {
+                rejectUnauthorized: true         // REQUIRED for TiDB
+            },
+            connectionLimit: 10,
+            waitForConnections: true,
+            enableKeepAlive: true,
+            keepAliveInitialDelay: 0
+        });
+        console.log("✅ TiDB Cloud connected!");
+    }
+    return pool;
 }
-connectDB();
 
-const JWT_SECRET = "super-secret-key";
+const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key";
 
 function authenticateToken(req, res, next) {
     const authHeader = req.headers['authorization'];
@@ -52,8 +62,9 @@ app.post('/api/register', async (req, res) => {
 
     try {
         const hashedPassword = await bcrypt.hash(password, 10);
+        const pool = await getPool();
 
-        const [result] = await db.execute(
+        const [result] = await pool.execute(
             `INSERT INTO users (admission_number, full_name, email, phone, password, user_type) 
              VALUES (?, ?, ?, ?, ?, ?)`,
             [admission_number, full_name, email || null, phone || null, hashedPassword, user_type || 'student']
@@ -74,7 +85,8 @@ app.post('/api/login', async (req, res) => {
     const { admission_number, password } = req.body;
 
     try {
-        const [results] = await db.execute(
+        const pool = await getPool();
+        const [results] = await pool.execute(
             'SELECT * FROM users WHERE admission_number = ?',
             [admission_number]
         );
@@ -110,8 +122,9 @@ app.post('/api/login', async (req, res) => {
 // ================= GET MENU =================
 app.get('/api/menu', async (req, res) => {
     try {
-        const [results] = await db.execute(
-            'SELECT * FROM menu_items WHERE is_available = 1'
+        const pool = await getPool();
+        const [results] = await pool.execute(
+            'SELECT * FROM menu_items'
         );
         res.json(results);
     } catch (err) {
@@ -122,7 +135,8 @@ app.get('/api/menu', async (req, res) => {
 // ================= GET PROFILE =================
 app.get('/api/users/profile', authenticateToken, async (req, res) => {
     try {
-        const [results] = await db.execute(
+        const pool = await getPool();
+        const [results] = await pool.execute(
             'SELECT admission_number, full_name, email, phone, user_type FROM users WHERE id = ?',
             [req.user.id]
         );
@@ -135,7 +149,8 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
 // ================= PROFILE ALIAS =================
 app.get("/api/profile", authenticateToken, async (req, res) => {
     try {
-        const [rows] = await db.execute(
+        const pool = await getPool();
+        const [rows] = await pool.execute(
             "SELECT full_name, admission_number, email, phone, user_type FROM users WHERE id = ?",
             [req.user.id]
         );
@@ -158,7 +173,8 @@ app.post('/api/orders', authenticateToken, async (req, res) => {
     const paymentStatus = paymentMethod === "online" ? "paid" : "pending";
 
     try {
-        const [result] = await db.execute(
+        const pool = await getPool();
+        const [result] = await pool.execute(
             `INSERT INTO orders 
             (order_number, user_id, admission_number, total_amount, status, payment_method, payment_status)
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -176,7 +192,7 @@ app.post('/api/orders', authenticateToken, async (req, res) => {
         const orderId = result.insertId;
 
         for (const item of items) {
-            await db.execute(
+            await pool.execute(
                 `INSERT INTO order_items 
                 (order_id, menu_item_id, quantity, price)
                 VALUES (?, ?, ?, ?)`,
@@ -198,7 +214,8 @@ app.get('/api/orders', authenticateToken, async (req, res) => {
     }
 
     try {
-        const [results] = await db.execute(
+        const pool = await getPool();
+        const [results] = await pool.execute(
             `SELECT o.*, u.full_name 
              FROM orders o
              JOIN users u ON o.user_id = u.id
@@ -214,7 +231,8 @@ app.get('/api/orders', authenticateToken, async (req, res) => {
 // ================= GET STUDENT ORDERS =================
 app.get('/api/orders/my-orders', authenticateToken, async (req, res) => {
     try {
-        const [results] = await db.execute(
+        const pool = await getPool();
+        const [results] = await pool.execute(
             'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC',
             [req.user.id]
         );
@@ -234,7 +252,8 @@ app.put('/api/orders/:id/status', authenticateToken, async (req, res) => {
     const orderId = req.params.id;
 
     try {
-        await db.execute(
+        const pool = await getPool();
+        await pool.execute(
             "UPDATE orders SET status = ? WHERE id = ?",
             [status, orderId]
         );
@@ -245,6 +264,12 @@ app.put('/api/orders/:id/status', authenticateToken, async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
+// Export for Vercel (DO NOT add app.listen here!)
+module.exports = app;
+
+// For local development only
+if (process.env.NODE_ENV !== 'production') {
+    app.listen(PORT, () => {
+        console.log(`Local server running on port ${PORT}`);
+    });
+}
