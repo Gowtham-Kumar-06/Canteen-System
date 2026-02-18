@@ -21,6 +21,14 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+// Add this near the top of your routes
+app.get('/api/test', (req, res) => {
+    res.json({ 
+        message: "API is working!",
+        timestamp: new Date().toISOString()
+    });
+});
+
 // ===== SIMPLE TEST ROUTE - ADD THIS AT THE TOP =====
 app.get('/api/test', (req, res) => {
     res.json({ 
