@@ -13,19 +13,37 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ===== SIMPLE TEST ROUTE - ADD THIS AT THE TOP =====
+app.get('/api/test', (req, res) => {
+    res.json({ 
+        message: "API is working!", 
+        timestamp: new Date().toISOString(),
+        env: process.env.NODE_ENV || 'development'
+    });
+});
+
+// ===== ROOT ROUTE TO CHECK IF SERVER IS RUNNING =====
+app.get('/', (req, res) => {
+    res.json({ 
+        status: "Server is running",
+        message: "Canteen System API",
+        endpoints: ["/api/test", "/api/menu", "/api/login", "/api/register"]
+    });
+});
+
 // TiDB Cloud connection pool
 let pool;
 
 async function getPool() {
     if (!pool) {
         pool = mysql.createPool({
-            host: process.env.TIDB_HOST,        // From TiDB Cloud
-            user: process.env.TIDB_USER,         // From TiDB Cloud
-            password: process.env.TIDB_PASSWORD, // Generated password
-            database: process.env.TIDB_DATABASE, // 'canteen_system'
-            port: 4000,                          // TiDB uses port 4000
+            host: process.env.TIDB_HOST,
+            user: process.env.TIDB_USER,
+            password: process.env.TIDB_PASSWORD,
+            database: process.env.TIDB_DATABASE,
+            port: 4000,
             ssl: {
-                rejectUnauthorized: true         // REQUIRED for TiDB
+                rejectUnauthorized: true
             },
             connectionLimit: 10,
             waitForConnections: true,
@@ -264,7 +282,7 @@ app.put('/api/orders/:id/status', authenticateToken, async (req, res) => {
     }
 });
 
-// Export for Vercel (DO NOT add app.listen here!)
+// Export for Vercel
 module.exports = app;
 
 // For local development only
