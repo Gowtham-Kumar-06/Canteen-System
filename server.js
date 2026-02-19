@@ -71,7 +71,34 @@ async function getPool() {
     return pool;
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key";
+// ===== ADD THIS TEST ROUTE RIGHT HERE =====
+app.get('/api/test-db', async (req, res) => {
+    try {
+        const pool = await getPool();
+        const [result] = await pool.execute('SELECT 1 as connection_test');
+        res.json({ 
+            success: true, 
+            message: "✅ Database connected successfully!",
+            data: result,
+            host: process.env.TIDB_HOST,
+            user: process.env.TIDB_USER,
+            database: process.env.TIDB_DATABASE
+        });
+    } catch (error) {
+        console.error("❌ Database connection error:", error);
+        res.status(500).json({ 
+            success: false, 
+            error: error.message,
+            code: error.code,
+            sqlMessage: error.sqlMessage,
+            host: process.env.TIDB_HOST,
+            user: process.env.TIDB_USER,
+            database: process.env.TIDB_DATABASE
+        });
+    }
+});
+
+const JWT_SECRET = process.env.JWT_SECRET || "canteen-system-super-secret-key-2026-84421";
 
 function authenticateToken(req, res, next) {
     const authHeader = req.headers['authorization'];
@@ -149,6 +176,7 @@ app.post('/api/login', async (req, res) => {
 
         res.json({ token, userType: user.user_type });
     } catch (err) {
+         console.error("Login error:", err);
         res.status(500).json({ error: err.message });
     }
 });
