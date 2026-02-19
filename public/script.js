@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", function () {
     testImg.onload = () => console.log('✅ QR Server is working!');
     testImg.onerror = () => console.log('❌ QR Server failed, will use fallback');
 
-    const API_URL = window.location.hostname === 'localhost' 
+    const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? "http://localhost:5002/api" 
     : "https://canteen-system-cyan.vercel.app/api";
 
